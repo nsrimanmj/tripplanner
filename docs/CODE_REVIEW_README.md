@@ -13,10 +13,10 @@ Reviewed: commits `1633a09` … `bd19c0f` (all code on `main`) on 2026-10-12.
 
 | Gate | Result | Evidence |
 |---|---|---|
-| `assembleDebug` | ✅ passes | APK built locally with JBR 21 |
-| `testDebugUnitTest` | ❌ **2 of 62 tests fail** | `ImportManagerTest`: `Method parse in android.net.Uri not mocked` ([ImportManagerTest.kt:37](../app/src/test/java/com/example/tripchecker/importer/ImportManagerTest.kt:37), [:67](../app/src/test/java/com/example/tripchecker/importer/ImportManagerTest.kt:67)) |
-| `lintDebug` | ❌ **7 errors, 34 warnings** | 2 × `NewApi` (real crashes on API 28–33), 5 × `LocalContextGetResourceValueCall` |
-| `app/build` before this review | no test results, no APK | the suite was never run green |
+| `assembleDebug` | ✅ passes | 2026-10-12 local with `JAVA_HOME` = Android Studio JBR |
+| `testDebugUnitTest` | ✅ passes | 65 tests (incl. `ImportManagerTest`, `TicketImporterTest`, TripGrouper 14-day boundary) |
+| `lintDebug` | ✅ passes | 0 errors (`TripDetailScreen` uses `stringResource` for snackbars) |
+| `app/build` before this review | no test results, no APK | superseded by green gate above |
 
 ### What went wrong in the process
 
@@ -37,7 +37,7 @@ Reviewed: commits `1633a09` … `bd19c0f` (all code on `main`) on 2026-10-12.
 
 ## P0: crashes and data loss (fix first, test-first)
 
-### - [ ] P0-1 · Every import crashes the app on Android 9–12 (`readNBytes` is API 33)
+### - [x] P0-1 · Every import crashes the app on Android 9–12 (`readNBytes` is API 33)
 - **Where:** [TicketFileStore.kt:46](../app/src/main/java/com/example/tripchecker/data/file/TicketFileStore.kt:46). `temp.inputStream().use { it.readNBytes(5) }`.
 - **Why:** `InputStream.readNBytes(int)` only exists from API 33. minSdk is 28. On API 28–32 it throws `NoSuchMethodError`. That is an `Error`, so `catch (e: Exception)` in [ImportManager.kt:45](../app/src/main/java/com/example/tripchecker/importer/ImportManager.kt:45) misses it. It escapes `appScope`, which has no `CoroutineExceptionHandler`, and the process dies.
 - **Fix:**
@@ -47,7 +47,7 @@ Reviewed: commits `1633a09` … `bd19c0f` (all code on `main`) on 2026-10-12.
 - **Also:** [HomeUiMapper.kt:50](../app/src/main/java/com/example/tripchecker/ui/home/HomeUiMapper.kt:50) uses `LocalDate.EPOCH`, which is API 34 (the second `NewApi` error). Replace it with `LocalDate.of(1970, 1, 1)`, or better, drop groups without a departure.
 - **Guard:** keep `NewApi` as a lint error. Never use Java 9+ APIs (`readNBytes`, `readAllBytes`, `transferTo`, `Duration.toHoursPart`, `LocalDate.EPOCH`, `List.of`, …) without checking lint.
 
-### - [ ] P0-2 · Re-importing the same PNR deletes the new PDF ("Go to ticket" breaks)
+### - [x] P0-2 · Re-importing the same PNR deletes the new PDF ("Go to ticket" breaks)
 - **Where:** [TicketImporter.kt:57-58](../app/src/main/java/com/example/tripchecker/importer/TicketImporter.kt:57).
 - **Why:** `moveToTicketId(staged, existing.id)` renames the new file to `<existingId>.pdf`. On Android, `rename(2)` overwrites the old file. Then `fileStore.delete(existingByPnr.pdfFileName)` deletes `<existingId>.pdf`, which is the **new** file. Every "Updated" ticket ends up pointing at a missing PDF. This is exactly the re-download-after-chart-preparation flow from §3.5 step 4.
 - **Fix:**
@@ -56,7 +56,7 @@ Reviewed: commits `1633a09` … `bd19c0f` (all code on `main`) on 2026-10-12.
   - On any failure after the move, delete the moved file (see P1-10).
 - **Test:** make the fake file store use a real temp dir and the **real** naming (`<id>.pdf` for the existing ticket). Assert that after `Updated` the new PDF exists, `pdfFileName` resolves to it, and the old file is gone.
 
-### - [ ] P0-3 · `@Upsert` + UNIQUE(`pnr`/`pdfSha256`) silently drops writes or crashes with a FOREIGN KEY error
+### - [x] P0-3 · `@Upsert` + UNIQUE(`pnr`/`pdfSha256`) silently drops writes or crashes with a FOREIGN KEY error
 - **Where:** [TicketDao.kt:32-46](../app/src/main/java/com/example/tripchecker/data/db/dao/TicketDao.kt:32), [OfflineTicketRepository.kt:37-42](../app/src/main/java/com/example/tripchecker/data/repo/OfflineTicketRepository.kt:37).
 - **Why (checked in the Room 2.8.0 sources, `EntityUpsertAdapter.checkUniquenessException`):** when the INSERT fails with *any* UNIQUE violation (code 2067, not just the primary key), Room falls back to `UPDATE … WHERE id = <new id>`. That updates **0 rows**. Then `insertPassengers` fails with `FOREIGN KEY constraint failed`.
   - **Add manually** with a PNR that already exists and **no passengers** → nothing is saved, but `onSaved()` pops back as if it succeeded.
@@ -74,7 +74,7 @@ Reviewed: commits `1633a09` … `bd19c0f` (all code on `main`) on 2026-10-12.
 
 ## P1: wrong behaviour users will hit
 
-### - [ ] P1-1 · Import batches are not sequential across `enqueue()` calls
+### - [x] P1-1 · Import batches are not sequential across `enqueue()` calls
 - **Where:** [ImportManager.kt:35](../app/src/main/java/com/example/tripchecker/importer/ImportManager.kt:35). Every `enqueue` starts its own `scope.launch` on the multi-threaded `Dispatchers.Default`.
 - **Failure:** the user shares a PDF while a picker batch is running, or shares twice. Two `TicketImporter.process` calls then run in parallel:
   - SHA/PNR dedupe races (TOCTOU) → P0-3 data loss.
@@ -83,7 +83,7 @@ Reviewed: commits `1633a09` … `bd19c0f` (all code on `main`) on 2026-10-12.
 - **Fix:** one worker. Use `Channel<StagedItem>(UNLIMITED)` consumed by a single `scope.launch { for (x in ch) … }` (or a `Mutex` around phase B). Phase A (staging) can stay immediate.
 - **Test:** a fake importer that records max concurrency. Two `enqueue` calls → assert `maxConcurrent == 1`.
 
-### - [ ] P1-2 · OCR can allocate an unbounded bitmap; OOM crashes the app; the bitmap leaks on failure
+### - [x] P1-2 · OCR can allocate an unbounded bitmap; OOM crashes the app; the bitmap leaks on failure
 - **Where:** [OcrTextExtractor.kt:58-86](../app/src/main/java/com/example/tripchecker/extraction/OcrTextExtractor.kt:58), [:52](../app/src/main/java/com/example/tripchecker/extraction/OcrTextExtractor.kt:52).
 - **Why:**
   - `scale = 2000f / page.width` uses no height cap. A tall or narrow page (receipt-style PDF, a 1-pt-wide page) gives `2000 × 60 000 × 4 B` and an `OutOfMemoryError`. That is an `Error`, not caught → crash.
@@ -100,7 +100,7 @@ Reviewed: commits `1633a09` … `bd19c0f` (all code on `main`) on 2026-10-12.
   - Malformed PDFs can throw `StackOverflowError` or `OutOfMemoryError`. Catch those too and return `null`.
 - **ML Kit client:** it is created eagerly at app start ([AppContainer.kt:48-49](../app/src/main/java/com/example/tripchecker/di/AppContainer.kt:48)) and never closed. Make it `lazy`. Document that it is intentionally app-scoped.
 
-### - [ ] P1-3 · `ImportManagerTest` is red (the suite is not green)
+### - [x] P1-3 · `ImportManagerTest` is red (the suite is not green)
 - **Where:** [ImportManagerTest.kt:37](../app/src/test/java/com/example/tripchecker/importer/ImportManagerTest.kt:37), [:67](../app/src/test/java/com/example/tripchecker/importer/ImportManagerTest.kt:67). `Uri.parse` is a stub on the JVM.
 - **Fix (root cause):** decouple `ImportManager` from `android.net.Uri`. Options:
   - Make it generic over the source type (`ImportManager<S>(stager: Stager<S>, displayName: (S) -> String)`).
@@ -108,23 +108,23 @@ Reviewed: commits `1633a09` … `bd19c0f` (all code on `main`) on 2026-10-12.
 - Do **not** add Robolectric (it is not in the allowed library list). `unitTests.isReturnDefaultValues = true` only turns this into an NPE.
 - Move `StagedFile` out of the Android class `TicketFileStore` into its own pure file.
 
-### - [ ] P1-4 · The 14-day pairing window actually allows up to 14 d 23 h 59 m
+### - [x] P1-4 · The 14-day pairing window actually allows up to 14 d 23 h 59 m
 - **Where:** [TripGrouper.kt:43](../app/src/main/java/com/example/tripchecker/domain/grouping/TripGrouper.kt:43). `Duration.between(o, r).toDays() <= 14` truncates.
 - **Example:** out 1 Aug 10:00, return 15 Aug 20:00 = 14 d 10 h → paired. The spec says ≤ 14 days.
 - **Fix:** `Duration.between(o, r) <= Duration.ofDays(PAIRING_WINDOW_DAYS)`.
 - **Test:** exactly 14 d → paired; 14 d + 1 min → two ONE_WAY.
 
-### - [ ] P1-5 · Home "Past" is grouped by **day**, not month (duplicate "August 2026" headers)
+### - [x] P1-5 · Home "Past" is grouped by **day**, not month (duplicate "August 2026" headers)
 - **Where:** [HomeUiMapper.kt:48-51](../app/src/main/java/com/example/tripchecker/ui/home/HomeUiMapper.kt:48). `groupBy { …toLocalDate() }`.
 - **Fix:** `groupBy { YearMonth.from(it) }`. The header comes from the `YearMonth`.
 - **Test:** two past trips on 3 Aug and 10 Aug → exactly one "August 2026" section with 2 groups.
 
-### - [ ] P1-6 · Cancelled tickets appear as the "Next journey" hero
+### - [x] P1-6 · Cancelled tickets appear as the "Next journey" hero
 - **Where:** [HomeUiMapper.kt:25-29](../app/src/main/java/com/example/tripchecker/ui/home/HomeUiMapper.kt:25). There is no `isCancelled` filter.
 - **Fix:** `.filter { !it.isCancelled && … }`. Consider also skipping legs where every passenger's `current.code == "CAN"`.
 - **Test:** a cancelled leg departing before a non-cancelled leg → the hero is the non-cancelled one.
 
-### - [ ] P1-7 · Journey status never refreshes while a screen is open; Home queries Room twice
+### - [x] P1-7 · Journey status never refreshes while a screen is open; Home queries Room twice
 - **Where:** [ObserveJourneysUseCase.kt:15-18](../app/src/main/java/com/example/tripchecker/domain/ObserveJourneysUseCase.kt:15), [HomeViewModel.kt:55-62](../app/src/main/java/com/example/tripchecker/ui/home/HomeViewModel.kt:55), [TripDetailViewModel.kt:39-43](../app/src/main/java/com/example/tripchecker/ui/trip/TripDetailViewModel.kt:39).
 - **Why:**
   - Groups (and so UPCOMING / IN_PROGRESS / PAST) are computed with `clock.instant()` **at DB emission**. The 60 s ticker only re-runs `HomeUiMapper` with the old groups. A train that departs while Home is open stays "Upcoming"; the trip-detail chip is likewise stale.
@@ -135,7 +135,7 @@ Reviewed: commits `1633a09` … `bd19c0f` (all code on `main`) on 2026-10-12.
   - Do the same in TripDetail.
 - **Test:** a VM with a fake repo and `StandardTestDispatcher`. Advance past departure → the group moves to IN_PROGRESS without any DB change.
 
-### - [ ] P1-8 · Fare loses 1 paisa via `Double` (17,774 of 290,000 values from ₹100 to ₹2,999.99)
+### - [x] P1-8 · Fare loses 1 paisa via `Double` (17,774 of 290,000 values from ₹100 to ₹2,999.99)
 - **Where:** [EditTicketForm.kt:129-130](../app/src/main/java/com/example/tripchecker/ui/edit/EditTicketForm.kt:129) (`(toDouble() * 100).toLong()`) and [:78](../app/src/main/java/com/example/tripchecker/ui/edit/EditTicketForm.kt:78) (`(it / 100.0).toString()`).
 - **Failure:** `"128.14"` → 12813 paise. Because the form re-encodes the fare on every save, **any** edit can silently change an imported fare. `"1,470.00"` (with a comma) → `null`, so the fare is dropped.
 - **Fix:**
@@ -143,7 +143,7 @@ Reviewed: commits `1633a09` … `bd19c0f` (all code on `main`) on 2026-10-12.
   - Display with `BigDecimal.valueOf(paise, 2).toPlainString()`.
 - **Test:** round-trip `"128.14"`; `147000` ↔ `"1470.00"`; a comma input.
 
-### - [ ] P1-9 · Staging copies the whole stream before checking size or type; SHA-256 is computed twice
+### - [x] P1-9 · Staging copies the whole stream before checking size or type; SHA-256 is computed twice
 - **Where:** [TicketFileStore.kt:35-57](../app/src/main/java/com/example/tripchecker/data/file/TicketFileStore.kt:35), [:87-105](../app/src/main/java/com/example/tripchecker/data/file/TicketFileStore.kt:87).
 - **Why:**
   - A 2 GB (or endless) provider stream is fully written to `cacheDir` before the 20 MB check, which can fill storage.
@@ -157,13 +157,13 @@ Reviewed: commits `1633a09` … `bd19c0f` (all code on `main`) on 2026-10-12.
   - Extract the hashing into the pure `PdfValidation` helper and unit-test it (the original M3.2 requirement).
 - **Also:** `staged.renameTo(dest)` at [TicketFileStore.kt:70-72](../app/src/main/java/com/example/tripchecker/data/file/TicketFileStore.kt:70) ignores the `false` return. The DB then stores a name with no file behind it, and the staged copy is wiped at the next start. Check the return value; fall back to copy + delete; throw on failure.
 
-### - [ ] P1-10 · A failure after the PDF is moved leaves an orphan PDF in `files/tickets/`
+### - [x] P1-10 · A failure after the PDF is moved leaves an orphan PDF in `files/tickets/`
 - **Where:** [ImportManager.kt:72-73](../app/src/main/java/com/example/tripchecker/importer/ImportManager.kt:72) deletes `file.file` (the staging path). After `moveToTicketId` that path no longer exists, so a failed `repository.upsert` leaves `tickets/<id>.pdf` unreferenced forever. `StagingCleanup` only removes `staging-*`.
 - **Fix:**
   - `TicketImporter` owns the cleanup: on failure after the move, delete the moved file.
   - Add a startup reconcile, off the main thread: delete files in `tickets/` that no DB row references.
 
-### - [ ] P1-11 · Re-import overwrites the owner's manual corrections with `null`
+### - [x] P1-11 · Re-import overwrites the owner's manual corrections with `null`
 - **Where:** [ParsedTicketMapper.kt:71-91](../app/src/main/java/com/example/tripchecker/importer/ParsedTicketMapper.kt:71).
 - **Failure:** the owner fixed the station or class by hand. A new OCR download misses that field → it is overwritten with `null` and `needsReview` may flip on.
 - **Fix:**
@@ -171,35 +171,35 @@ Reviewed: commits `1633a09` … `bd19c0f` (all code on `main`) on 2026-10-12.
   - Keep the existing passengers if the parse found none.
   - Recompute `needsReview` on the **merged** ticket. That also removes the duplicated computation at line 81.
 
-### - [ ] P1-12 · Deleting one leg of a manual pair leaves a one-leg "Custom" trip forever
+### - [x] P1-12 · Deleting one leg of a manual pair leaves a one-leg "Custom" trip forever
 - **Where:** [OfflineTicketRepository.kt:44-48](../app/src/main/java/com/example/tripchecker/data/repo/OfflineTicketRepository.kt:44).
 - **Why:** the surviving leg keeps its `linkGroupId`, so [TripGrouper.kt:75-79](../app/src/main/java/com/example/tripchecker/domain/grouping/TripGrouper.kt:75) makes it a 1-leg CUSTOM group that never auto-pairs again.
 - **Fix:** in one transaction, after the delete, clear `linkGroupId` on the remaining members if fewer than 2 are left.
 
-### - [ ] P1-13 · Parser: unreadable departure time silently becomes 00:00 and is **not** flagged for review
+### - [x] P1-13 · Parser: unreadable departure time silently becomes 00:00 and is **not** flagged for review
 - **Where:** [IrctcErsParser.kt:153-156](../app/src/main/java/com/example/tripchecker/extraction/parser/IrctcErsParser.kt:153). The warning is generated but `warnings` is never used anywhere.
 - **Fix:**
   - Add a `DEPARTURE_TIME` field to `missingFields` and treat it as required for auto-save, or set `needsReview` when this warning fires.
   - Persist the warnings, or at least surface them in the Needs review row.
 - **Test:** the fixture without a `Departure*` value → `needsReview == true`.
 
-### - [ ] P1-14 · Parser: the first passenger is lost if OCR puts the `# Name Age …` header on the same row or drops it
+### - [x] P1-14 · Parser: the first passenger is lost if OCR puts the `# Name Age …` header on the same row or drops it
 - **Where:** [IrctcErsParser.kt:331](../app/src/main/java/com/example/tripchecker/extraction/parser/IrctcErsParser.kt:331). It skips by index (`headerIdx + 2`).
 - **Fix:** start at `headerIdx + 1` and skip rows that match `^\s*#|Name\s+Age`.
 - **Test:** a fixture where the header row is missing → the passenger is still parsed.
 
-### - [ ] P1-15 · Edit: picking only a departure date silently sets 09:00 and bypasses validation
+### - [x] P1-15 · Edit: picking only a departure date silently sets 09:00 and bypasses validation
 - **Where:** [EditTicketScreen.kt:245-250](../app/src/main/java/com/example/tripchecker/ui/edit/EditTicketScreen.kt:245).
 - **Fix:** don't default the time. Leave it `null` so the required-field check flags it, or open the time picker right after the date. Move the decision into the VM so it can be unit-tested.
 
-### - [ ] P1-16 · Sharing into the already-open app doesn't navigate to Import
+### - [x] P1-16 · Sharing into the already-open app doesn't navigate to Import
 - **Where:** [MainActivity.kt:35-39](../app/src/main/java/com/example/tripchecker/MainActivity.kt:35). `onNewIntent` enqueues but never navigates (spec §3.5 / M5.1).
 - **Fix:**
   - Expose a one-shot event, e.g. `MutableSharedFlow<Unit>` collected in `AppNavHost`, and call `navigate(Import) { launchSingleTop = true }`.
   - Use `launchSingleTop` for every `navigate(Import)` ([AppNavHost.kt:41](../app/src/main/java/com/example/tripchecker/ui/navigation/AppNavHost.kt:41)) so a double tap doesn't push two Import screens.
 - **Also guard:** when the task is relaunched from Recents, Android re-delivers the original SEND intent with `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY` and `savedInstanceState == null` ([MainActivity.kt:20](../app/src/main/java/com/example/tripchecker/MainActivity.kt:20)). That re-imports and shows "Already imported" or "Permission denial". Skip intents that carry this flag.
 
-### - [ ] P1-17 · Home "Go to ticket" fails silently
+### - [x] P1-17 · Home "Go to ticket" fails silently
 - **Where:** [HomeScreen.kt:61-63](../app/src/main/java/com/example/tripchecker/ui/home/HomeScreen.kt:61). The `OpenPdfResult` is ignored, so with no PDF app or a missing file nothing happens.
 - **Fix:** add a `SnackbarHost` to Home and reuse the TripDetail handling ("No PDF app found" + **Share**, "PDF file missing"). Extract it into one shared helper.
 
