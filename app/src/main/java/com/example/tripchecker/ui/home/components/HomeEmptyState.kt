@@ -28,12 +28,16 @@ import com.example.tripchecker.R
 import com.example.tripchecker.ui.home.HomePreviewSurface
 import com.example.tripchecker.ui.theme.Dimens
 
-/** Empty state: illustration, headline, body, a full-width "Import PDFs" button and an "Add manually" text button. */
+/**
+ * Empty state: illustration, headline, body, a full-width "Import PDFs" button, and "Add manually" and
+ * "Restore from tickets folder" text buttons (the latter is the way back after a reinstall).
+ */
 @Composable
 fun HomeEmptyState(
     onImport: () -> Unit,
     onAddManually: () -> Unit,
     modifier: Modifier = Modifier,
+    onRestoreFromFolder: () -> Unit = {},
 ) {
     Column(
         modifier = modifier.fillMaxSize().padding(start = 32.dp, end = 32.dp, bottom = 48.dp),
@@ -72,6 +76,9 @@ fun HomeEmptyState(
             }
             TextButton(onClick = onAddManually, modifier = Modifier.height(Dimens.minTouch)) {
                 Text(stringResource(R.string.add_manually), style = MaterialTheme.typography.titleSmall)
+            }
+            TextButton(onClick = onRestoreFromFolder, modifier = Modifier.height(Dimens.minTouch)) {
+                Text(stringResource(R.string.folder_restore), style = MaterialTheme.typography.titleSmall)
             }
         }
     }

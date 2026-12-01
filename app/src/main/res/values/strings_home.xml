@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home_next_journey">Next journey</string>
+    <string name="home_ongoing_journey">Ongoing journey</string>
     <string name="home_past">Past</string>
     <string name="home_no_return_yet">No return yet</string>
     <string name="home_link_return">Link return</string>

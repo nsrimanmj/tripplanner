@@ -14,3 +14,7 @@ data class TripDetail(val anchorTicketId: String, val openLinkSheet: Boolean = f
 
 @Serializable
 data class EditTicket(val ticketId: String?)
+
+/** Watched tickets folder settings. */
+@Serializable
+data object TicketsFolder

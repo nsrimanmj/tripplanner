@@ -44,7 +44,7 @@ import com.example.tripchecker.ui.theme.TripShapes
 import com.example.tripchecker.ui.theme.TripTypography
 
 /**
- * Hero card for the next departing leg: overline + countdown, route row, train line, seat panel and actions.
+ * Hero card for the ongoing or next departing leg: overline + countdown, route row, train line, seat panel and actions.
  * Tapping the card body calls [onOpen]; the action row is hidden when the ticket has no PDF.
  */
 @Composable
@@ -233,5 +233,11 @@ private fun HeroPreviewBody() {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(12.dp)) {
         NextJourneyHero(HomePreviewData.hero, onOpen = {}, onGoToTicket = {}, onShare = {})
         NextJourneyHero(HomePreviewData.heroWaitlist, onOpen = {}, onGoToTicket = {}, onShare = {})
+        NextJourneyHero(
+            HomePreviewData.hero.copy(ongoing = true, overline = "ON BOARD · DEPARTED 17:00", countdown = "arrives in 9h 12m"),
+            onOpen = {},
+            onGoToTicket = {},
+            onShare = {},
+        )
     }
 }

@@ -37,3 +37,13 @@ Place real ticket PDFs in `samples/` (gitignored). Optional: `adb push samples/ 
 15. Switch the phone to **dark theme** — every screen above stays legible, with no hard-coded light colours.
 16. Set the system font size to the largest — no clipped text; station codes and seat numbers don't wrap.
 17. TalkBack — every icon-only button announces its label ("Copy PNR", "Share ticket PDF", "Trip options", …).
+
+## Watched tickets folder (MF)
+
+18. Create `Download/IRCTC` on the phone. Home ⋮ → **Tickets folder** → **Choose folder** → pick it. Existing tickets' PDFs are copied into it, and `tripchecker-backup.json` appears.
+19. Save or move a new IRCTC PDF into the folder, then pull down on Home (or reopen the app after a minute away). A snackbar says it's importing, and the ticket appears **without** jumping to the Import screen.
+20. Share a ticket PDF into the app from another app. A copy named `PNR_<pnr>_<date>.pdf` appears in the folder within a few seconds.
+21. Edit a ticket, link a return manually, and mark another ticket cancelled. Then delete a third ticket and pull to refresh: the deleted one does **not** come back.
+22. **Uninstall** the app, reinstall it, and tap **Restore from tickets folder** on the empty Home. Pick the same folder: every ticket comes back with its edits, link, cancelled flag and working "Go to ticket", and the deleted one stays deleted.
+23. Remove the app's folder access (or delete the folder). Home shows "Can't reach your tickets folder"; tapping it re-opens the picker.
+24. Build and `installDebug` from the **other PC**: the app updates in place (no uninstall prompt) and the tickets remain.

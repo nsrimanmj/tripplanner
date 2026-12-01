@@ -82,6 +82,16 @@ object Formatters {
         }
     }
 
+    /** Overline of a hero leg that has already departed: "ON BOARD · DEPARTED 18:30". */
+    fun formatOngoingOverline(departure: Instant): String = "ON BOARD · DEPARTED ${formatTime(departure)}"
+
+    /** "arrives in 5h 20m" while on board; "arriving now" once due; "on the way" when the arrival is unknown. */
+    fun formatArrivesIn(now: Instant, arrival: Instant?): String {
+        if (arrival == null) return "on the way"
+        val countdown = formatCountdownIn(now, arrival)
+        return if (countdown == "now") "arriving now" else "arrives $countdown"
+    }
+
     /** "+N" when [arrival] falls N IST dates after [departure]; null on the same date. */
     fun formatDayOffset(departure: Instant, arrival: Instant): String? {
         val days = ChronoUnit.DAYS.between(istDate(departure), istDate(arrival))

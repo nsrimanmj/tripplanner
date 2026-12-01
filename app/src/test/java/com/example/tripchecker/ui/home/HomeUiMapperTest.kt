@@ -183,6 +183,59 @@ class HomeUiMapperTest {
     }
 
     @Test
+    fun `hero keeps the departed leg as ongoing until it arrives instead of jumping to the return`() {
+        val out = ticket("o", dep = instant(2026, 12, 1, 18, 30), arr = instant(2026, 12, 2, 9, 30), from = "A", to = "B")
+        val back = ticket("r", dep = instant(2026, 12, 4, 22, 0), arr = instant(2026, 12, 5, 13, 0), from = "B", to = "A")
+        val before = map(listOf(out, back), instant(2026, 12, 1, 18, 29)).nextJourney!!
+        assertEquals("o", before.ticketId)
+        assertFalse(before.ongoing)
+
+        val onBoard = map(listOf(out, back), instant(2026, 12, 1, 18, 31))
+        val hero = onBoard.nextJourney!!
+        assertEquals("o", hero.ticketId)
+        assertTrue(hero.ongoing)
+        assertEquals("ON BOARD · DEPARTED 18:30", hero.overline)
+        assertEquals("arrives in 14h 59m", hero.countdown)
+        val legs = onBoard.upcoming.single().legs
+        assertTrue(legs.first { it.id == "o" }.highlighted)
+        assertFalse(legs.first { it.id == "r" }.highlighted)
+    }
+
+    @Test
+    fun `ongoing hero lasts through the late arrival grace then hands over to the return`() {
+        val out = ticket("o", dep = instant(2026, 12, 1, 18, 30), arr = instant(2026, 12, 2, 9, 30), from = "A", to = "B")
+        val back = ticket("r", dep = instant(2026, 12, 4, 22, 0), from = "B", to = "A")
+        val late = map(listOf(out, back), instant(2026, 12, 2, 10, 0)).nextJourney!!
+        assertEquals("o", late.ticketId)
+        assertTrue(late.ongoing)
+        assertEquals("arriving now", late.countdown)
+
+        val after = map(listOf(out, back), instant(2026, 12, 2, 10, 31)).nextJourney!!
+        assertEquals("r", after.ticketId)
+        assertFalse(after.ongoing)
+    }
+
+    @Test
+    fun `ongoing hero without an arrival time uses a fixed window`() {
+        val out = ticket("o", dep = instant(2026, 12, 1, 18, 30), from = "A", to = "B")
+        val back = ticket("r", dep = instant(2026, 12, 4, 22, 0), from = "B", to = "A")
+        val during = map(listOf(out, back), instant(2026, 12, 2, 6, 29)).nextJourney!!
+        assertEquals("o", during.ticketId)
+        assertEquals("on the way", during.countdown)
+        assertEquals("r", map(listOf(out, back), instant(2026, 12, 2, 6, 31)).nextJourney?.ticketId)
+    }
+
+    @Test
+    fun `cancelled departed leg is never shown as ongoing`() {
+        val out =
+            ticket("o", dep = instant(2026, 12, 1, 18, 30), arr = instant(2026, 12, 2, 9, 30), isCancelled = true, from = "A", to = "B")
+        val back = ticket("r", dep = instant(2026, 12, 4, 22, 0), from = "B", to = "A")
+        val hero = map(listOf(out, back), instant(2026, 12, 1, 19, 0)).nextJourney!!
+        assertEquals("r", hero.ticketId)
+        assertFalse(hero.ongoing)
+    }
+
+    @Test
     fun `needs review row lists file name and first two missing fields then more`() {
         val now = instant(2026, 8, 1, 12, 0)
         val bad =

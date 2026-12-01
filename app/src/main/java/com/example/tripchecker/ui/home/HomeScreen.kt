@@ -32,6 +32,12 @@ import com.example.tripchecker.R
 import com.example.tripchecker.data.file.TicketFileStore
 import com.example.tripchecker.ui.common.PdfOpenFeedback
 import com.example.tripchecker.ui.common.TicketActions
+import android.content.res.Resources
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalResources
+import com.example.tripchecker.ui.folder.rememberFolderPicker
+import com.example.tripchecker.ui.home.components.FolderAccessLostRow
 import com.example.tripchecker.ui.home.components.AddTicketFab
 import com.example.tripchecker.ui.home.components.AddTicketMenu
 import com.example.tripchecker.ui.home.components.HomeEmptyState
@@ -49,11 +55,18 @@ fun HomeScreen(
     onPdfsSelected: (List<Uri>) -> Unit,
     onAddManual: () -> Unit,
     onLinkReturn: (String) -> Unit = {},
+    onOpenFolder: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            snackbar.showSnackbar(folderMessage(resources, event))
+        }
+    }
     val pdfMessages =
         PdfOpenFeedback.Messages(
             noPdfApp = stringResource(R.string.no_pdf_app),
@@ -83,8 +96,24 @@ fun HomeScreen(
             }
         },
         onLinkReturn = onLinkReturn,
+        onOpenFolder = onOpenFolder,
+        onRefresh = viewModel::refresh,
+        onFolderPicked = { viewModel.onFolderPicked(it.toString()) },
     )
 }
+
+private fun folderMessage(resources: Resources, event: HomeFolderEvent): String =
+    when (event) {
+        HomeFolderEvent.NothingNew -> resources.getString(R.string.folder_nothing_new)
+        is HomeFolderEvent.Scanned -> {
+            val s = event.summary
+            if (s.restored > 0) {
+                resources.getQuantityString(R.plurals.folder_restored, s.restored, s.restored)
+            } else {
+                resources.getQuantityString(R.plurals.folder_queued, s.queued, s.queued)
+            }
+        }
+    }
 
 /** Stateless Home content: large app bar, journey list or empty state, and the Add-ticket FAB menu. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -99,8 +128,12 @@ fun HomeContent(
     onGoToTicket: () -> Unit = {},
     onShareTicket: () -> Unit = {},
     onLinkReturn: (String) -> Unit = {},
+    onOpenFolder: () -> Unit = {},
+    onRefresh: () -> Unit = {},
+    onFolderPicked: (Uri) -> Unit = {},
 ) {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
+    val pickFolder = rememberFolderPicker(onFolderPicked)
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val listState = rememberLazyListState()
     val pdfLauncher =
@@ -122,7 +155,7 @@ fun HomeContent(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
             containerColor = MaterialTheme.colorScheme.surface,
             snackbarHost = { SnackbarHost(snackbarHostState) },
-            topBar = { HomeTopBar(scrollBehavior) },
+            topBar = { HomeTopBar(scrollBehavior, onOpenFolder = onOpenFolder) },
             floatingActionButton = {
                 if (showFab && !menuOpen) {
                     AddTicketFab(
@@ -136,15 +169,32 @@ fun HomeContent(
                 HomeEmptyState(
                     onImport = launchPicker,
                     onAddManually = onAddManual,
+                    onRestoreFromFolder = pickFolder,
                     modifier = Modifier.padding(padding),
                 )
             } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                    contentPadding = PaddingValues(start = Dimens.screenGutter, end = Dimens.screenGutter, bottom = 96.dp),
-                ) {
-                    homeSections(state, actions)
+                val list: @Composable () -> Unit = {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = Dimens.screenGutter, end = Dimens.screenGutter, bottom = 96.dp),
+                    ) {
+                        if (state.folder.accessLost) {
+                            item(key = "folder-lost", contentType = "folder-lost") {
+                                FolderAccessLostRow(onClick = pickFolder, modifier = Modifier.padding(top = 12.dp))
+                            }
+                        }
+                        homeSections(state, actions)
+                    }
+                }
+                if (state.folder.watching) {
+                    PullToRefreshBox(
+                        isRefreshing = state.folder.refreshing,
+                        onRefresh = onRefresh,
+                        modifier = Modifier.fillMaxSize().padding(padding),
+                    ) { list() }
+                } else {
+                    Box(Modifier.fillMaxSize().padding(padding)) { list() }
                 }
             }
         }
