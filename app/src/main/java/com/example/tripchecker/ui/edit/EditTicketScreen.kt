@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -39,6 +38,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.tripchecker.R
+import com.example.tripchecker.ui.common.rememberBoostedScrollState
 import com.example.tripchecker.domain.model.ExtractionMethod
 import com.example.tripchecker.ui.common.PdfOpenFeedback
 import com.example.tripchecker.ui.edit.components.MissingFieldsBanner
@@ -138,7 +138,7 @@ fun EditTicketContent(
                     Modifier
                         .fillMaxSize()
                         .padding(padding)
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(rememberBoostedScrollState())
                         .padding(horizontal = Dimens.screenGutter, vertical = Dimens.cardGap),
                 verticalArrangement = Arrangement.spacedBy(Dimens.cardGap),
             ) {

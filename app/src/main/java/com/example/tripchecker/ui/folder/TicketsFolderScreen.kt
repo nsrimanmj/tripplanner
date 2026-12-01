@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -42,6 +41,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.tripchecker.R
+import com.example.tripchecker.ui.common.rememberBoostedScrollState
 import com.example.tripchecker.sync.FolderAccess
 import com.example.tripchecker.sync.FolderSyncState
 import com.example.tripchecker.sync.ScanSummary
@@ -97,7 +97,7 @@ fun TicketsFolderContent(
                 Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberBoostedScrollState())
                     .padding(horizontal = Dimens.headerGutter, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
