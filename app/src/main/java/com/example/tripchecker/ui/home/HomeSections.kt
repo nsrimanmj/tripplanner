@@ -47,7 +47,8 @@ internal fun LazyListScope.homeSections(
     state.nextJourney?.let { next ->
         val top = nextTop()
         item(key = "next-header", contentType = "header") {
-            SectionHeader(stringResource(R.string.home_next_journey), Modifier.padding(top = top, bottom = HeaderToContent))
+            val title = if (next.ongoing) R.string.home_ongoing_journey else R.string.home_next_journey
+            SectionHeader(stringResource(title), Modifier.padding(top = top, bottom = HeaderToContent))
         }
         item(key = "next-hero", contentType = "hero") {
             NextJourneyHero(

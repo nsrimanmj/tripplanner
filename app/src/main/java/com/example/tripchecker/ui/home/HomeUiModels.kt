@@ -17,9 +17,11 @@ data class HomeUiState(
     val isEmpty: Boolean = false,
 )
 
-/** Hero card for the earliest future leg. */
+/** Hero card: the leg the owner is on board now, otherwise the earliest future leg. */
 data class NextJourneyUi(
     val ticketId: String,
+    /** True while the leg has departed but not yet arrived; the section header reads "Ongoing journey". */
+    val ongoing: Boolean = false,
     val overline: String,
     val countdown: String,
     val fromCode: String,

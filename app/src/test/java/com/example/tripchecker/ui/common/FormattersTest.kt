@@ -60,6 +60,21 @@ class FormattersTest {
     }
 
     @Test
+    fun `ongoing overline names the departure time`() {
+        assertEquals("ON BOARD · DEPARTED 18:30", Formatters.formatOngoingOverline(at(2026, 12, 1, 18, 30)))
+    }
+
+    @Test
+    fun `arrival countdown counts down then says arriving now`() {
+        assertEquals("arrives in 14h 59m", Formatters.formatArrivesIn(at(2026, 12, 1, 18, 31), at(2026, 12, 2, 9, 30)))
+        assertEquals("arrives in 1d 2h", Formatters.formatArrivesIn(at(2026, 12, 1, 7), at(2026, 12, 2, 9, 30)))
+        assertEquals("arrives in 5m", Formatters.formatArrivesIn(at(2026, 12, 2, 9, 25), at(2026, 12, 2, 9, 30)))
+        assertEquals("arriving now", Formatters.formatArrivesIn(at(2026, 12, 2, 9, 30), at(2026, 12, 2, 9, 30)))
+        assertEquals("arriving now", Formatters.formatArrivesIn(at(2026, 12, 2, 10, 0), at(2026, 12, 2, 9, 30)))
+        assertEquals("on the way", Formatters.formatArrivesIn(at(2026, 12, 2, 10, 0), null))
+    }
+
+    @Test
     fun `countdown shows days and hours from 24 hours`() {
         assertEquals("in 2d 4h", Formatters.formatCountdownIn(at(2026, 8, 3, 10), at(2026, 8, 5, 14)))
         assertEquals("in 1d 0h", Formatters.formatCountdownIn(at(2026, 8, 3, 10), at(2026, 8, 4, 10)))

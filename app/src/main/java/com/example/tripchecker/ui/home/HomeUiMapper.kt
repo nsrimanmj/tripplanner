@@ -13,6 +13,7 @@ import com.example.tripchecker.extraction.parser.TicketField
 import com.example.tripchecker.ui.common.Formatters
 import com.example.tripchecker.ui.common.StatusKind
 import com.example.tripchecker.ui.common.StatusTones
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -21,6 +22,12 @@ import java.time.YearMonth
 object HomeUiMapper {
     /** Maximum number of missing fields spelled out on a needs-review row before "+N". */
     const val MAX_MISSING_SHOWN = 2
+
+    /** How long after the scheduled arrival a departed leg stays the hero. */
+    val ONGOING_ARRIVAL_GRACE: Duration = Duration.ofHours(1)
+
+    /** How long after departure a leg with no arrival time stays the hero. */
+    val ONGOING_WITHOUT_ARRIVAL: Duration = Duration.ofHours(12)
 
     private const val SEP = " · "
 
@@ -36,11 +43,14 @@ object HomeUiMapper {
                 val legs = group.legs.filter { it.id !in reviewIds }
                 if (legs.isEmpty()) null else group.copy(legs = legs)
             }
+        val activeLegs = visibleGroups.flatMap { it.legs }.filter { !it.isCancelled && it.departureAt != null }
+        val ongoingLeg =
+            activeLegs
+                .filter { leg -> leg.departureAt!! <= now && now < ongoingUntil(leg) }
+                .maxByOrNull { it.departureAt!! }
         val nextLeg =
-            visibleGroups
-                .flatMap { it.legs }
-                .filter { leg -> !leg.isCancelled && leg.departureAt?.let { it > now } == true }
-                .minByOrNull { it.departureAt!! }
+            ongoingLeg
+                ?: activeLegs.filter { it.departureAt!! > now }.minByOrNull { it.departureAt!! }
         val upcomingGroups =
             visibleGroups.filter {
                 it.status == JourneyStatus.UPCOMING || it.status == JourneyStatus.IN_PROGRESS
@@ -49,7 +59,7 @@ object HomeUiMapper {
         return HomeUiState(
             isLoading = false,
             subtitle = if (isEmpty) null else Formatters.formatHomeSubtitle(istDate(now), upcomingGroups.size),
-            nextJourney = nextLeg?.let { nextJourney(it, now) },
+            nextJourney = nextLeg?.let { nextJourney(it, now, ongoing = it == ongoingLeg) },
             needsReview = reviewTickets.map(::needsReviewRow),
             upcoming = upcomingGroups.map { tripCard(it, nextLeg?.id) },
             pastByMonth = pastByMonth(visibleGroups.filter { it.status == JourneyStatus.PAST }),
@@ -80,15 +90,23 @@ object HomeUiMapper {
         )
     }
 
-    private fun nextJourney(leg: Ticket, now: Instant): NextJourneyUi {
+    /**
+     * When a departed leg stops being the hero: scheduled arrival plus [ONGOING_ARRIVAL_GRACE] (trains run late),
+     * or departure plus [ONGOING_WITHOUT_ARRIVAL] when the arrival time is unknown.
+     */
+    private fun ongoingUntil(leg: Ticket): Instant =
+        leg.arrivalAt?.plus(ONGOING_ARRIVAL_GRACE) ?: leg.departureAt!!.plus(ONGOING_WITHOUT_ARRIVAL)
+
+    private fun nextJourney(leg: Ticket, now: Instant, ongoing: Boolean): NextJourneyUi {
         val dep = leg.departureAt!!
         val arr = leg.arrivalAt
         val from = leg.from ?: leg.boarding
         val trainName = DisplayText.forTicket(leg.trainName, leg).ifBlank { null }
         return NextJourneyUi(
             ticketId = leg.id,
-            overline = Formatters.formatHeroOverline(now, dep),
-            countdown = Formatters.formatCountdownIn(now, dep),
+            ongoing = ongoing,
+            overline = if (ongoing) Formatters.formatOngoingOverline(dep) else Formatters.formatHeroOverline(now, dep),
+            countdown = if (ongoing) Formatters.formatArrivesIn(now, arr) else Formatters.formatCountdownIn(now, dep),
             fromCode = from?.code.orEmpty(),
             fromName = DisplayText.forTicket(from?.name, leg),
             departureTime = Formatters.formatTime(dep),
