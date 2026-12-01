@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.tripchecker.R
+import com.example.tripchecker.ui.common.rememberBoostedLazyListState
 import com.example.tripchecker.ui.common.components.ChipTone
 import com.example.tripchecker.ui.common.components.JoinedListDefaults
 import com.example.tripchecker.ui.common.components.TagChip
@@ -103,6 +104,7 @@ fun LinkReturnSheetContent(
             )
         } else {
             LazyColumn(
+                state = rememberBoostedLazyListState(),
                 modifier = Modifier.heightIn(max = 420.dp),
                 verticalArrangement = Arrangement.spacedBy(JoinedListDefaults.Gap),
             ) {

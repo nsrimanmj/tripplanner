@@ -21,7 +21,8 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.lerp
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.example.tripchecker.R
 import com.example.tripchecker.ui.theme.Dimens
@@ -38,11 +39,25 @@ fun HomeTopBar(
     onOpenFolder: () -> Unit = {},
 ) {
     val typography = MaterialTheme.typography
-    val title =
-        lerp(typography.headlineLarge, typography.titleLarge, scrollBehavior.state.collapsedFraction)
+    val collapsedScale = typography.titleLarge.fontSize.value / typography.headlineLarge.fontSize.value
     var menuOpen by remember { mutableStateOf(false) }
     LargeTopAppBar(
-        title = { Text(stringResource(R.string.app_name), style = title, maxLines = 1) },
+        title = {
+            // Scale the drawn layer instead of lerping the TextStyle: the collapse fraction is read in the draw
+            // phase, so scrolling neither recomposes the bar nor re-measures the text on every frame.
+            Text(
+                stringResource(R.string.app_name),
+                style = typography.headlineLarge,
+                maxLines = 1,
+                modifier =
+                    Modifier.graphicsLayer {
+                        val scale = 1f + (collapsedScale - 1f) * scrollBehavior.state.collapsedFraction
+                        scaleX = scale
+                        scaleY = scale
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                    },
+            )
+        },
         actions = {
             Box {
                 IconButton(onClick = { menuOpen = true }) {

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -43,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.tripchecker.R
+import com.example.tripchecker.ui.common.rememberBoostedScrollState
 import com.example.tripchecker.data.file.TicketFileStore
 import com.example.tripchecker.domain.model.JourneyKind
 import com.example.tripchecker.domain.model.Ticket
@@ -197,7 +197,7 @@ fun TripDetailContent(
             return@Scaffold
         }
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberBoostedScrollState()),
             verticalArrangement = Arrangement.spacedBy(Dimens.cardGap),
         ) {
             TripHeader(header)

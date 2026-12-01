@@ -31,6 +31,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.tripchecker.R
+import com.example.tripchecker.ui.common.rememberBoostedLazyListState
 import com.example.tripchecker.domain.model.ExtractionMethod
 import com.example.tripchecker.ui.common.components.JoinedListDefaults
 import com.example.tripchecker.ui.importflow.components.ImportItemRow
@@ -101,6 +102,7 @@ fun ImportContent(
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             LazyColumn(
+                state = rememberBoostedLazyListState(),
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(JoinedListDefaults.Gap),
                 contentPadding = PaddingValues(start = Dimens.screenGutter, end = Dimens.screenGutter, top = 4.dp),
