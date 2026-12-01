@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="folder_title">Tickets folder</string>
+    <string name="folder_more_options">More options</string>
+    <string name="folder_explainer">Pick a folder on your phone, for example Download/IRCTC. Trip Checker imports every ticket PDF you save there, copies tickets you import any other way into it, and keeps a backup of your edits in tripchecker-backup.json. After reinstalling the app, choose the same folder to get everything back.</string>
+    <string name="folder_download_hint">Android doesn\'t allow watching the Download folder itself, so choose or create a subfolder, and save new IRCTC tickets there.</string>
+    <string name="folder_not_set">No folder chosen</string>
+    <string name="folder_access_lost">Can\'t reach this folder anymore. Choose it again.</string>
+    <string name="folder_scanning">Checking for new tickets…</string>
+    <string name="folder_last_scan">Last checked %1$s</string>
+    <string name="folder_choose">Choose folder</string>
+    <string name="folder_change">Change folder</string>
+    <string name="folder_scan_now">Check now</string>
+    <string name="folder_stop">Stop watching</string>
+    <string name="folder_stop_confirm_title">Stop watching this folder?</string>
+    <string name="folder_stop_confirm_body">Your tickets stay in the app and the files stay in the folder. New PDFs saved there won\'t be imported, and the backup won\'t be updated.</string>
+    <string name="folder_cancel">Cancel</string>
+    <string name="folder_restore">Restore from tickets folder</string>
+    <string name="folder_home_access_lost">Can\'t reach your tickets folder. Tap to choose it again.</string>
+    <string name="folder_nothing_new">No new tickets in the folder</string>
+    <plurals name="folder_restored">
+        <item quantity="one">Restored %d ticket from the folder</item>
+        <item quantity="other">Restored %d tickets from the folder</item>
+    </plurals>
+    <plurals name="folder_queued">
+        <item quantity="one">Importing %d new ticket from the folder</item>
+        <item quantity="other">Importing %d new tickets from the folder</item>
+    </plurals>
+    <plurals name="folder_summary_restored">
+        <item quantity="one">%d restored</item>
+        <item quantity="other">%d restored</item>
+    </plurals>
+    <plurals name="folder_summary_queued">
+        <item quantity="one">%d new</item>
+        <item quantity="other">%d new</item>
+    </plurals>
+    <plurals name="folder_summary_mirrored">
+        <item quantity="one">%d copied to folder</item>
+        <item quantity="other">%d copied to folder</item>
+    </plurals>
+    <plurals name="folder_summary_failed">
+        <item quantity="one">%d unreadable</item>
+        <item quantity="other">%d unreadable</item>
+    </plurals>
+</resources>

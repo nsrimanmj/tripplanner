@@ -15,6 +15,16 @@ data class HomeUiState(
     val upcoming: List<TripCardUi> = emptyList(),
     val pastByMonth: List<PastMonthUi> = emptyList(),
     val isEmpty: Boolean = false,
+    val folder: HomeFolderUi = HomeFolderUi(),
+)
+
+/** Watched tickets folder status shown on Home. */
+data class HomeFolderUi(
+    /** A readable folder is set, so pull-to-refresh can scan it. */
+    val watching: Boolean = false,
+    /** A folder is set but can't be read anymore; Home shows a row to choose it again. */
+    val accessLost: Boolean = false,
+    val refreshing: Boolean = false,
 )
 
 /** Hero card: the leg the owner is on board now, otherwise the earliest future leg. */

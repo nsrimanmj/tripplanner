@@ -20,6 +20,8 @@ class TripCheckerApp : Application() {
             container.ticketFileStore.clearOrphanStaging()
             val referenced = container.ticketRepository.referencedPdfFileNames()
             container.ticketFileStore.deleteUnreferencedTicketPdfs(referenced)
+            // After the cleanup, so a PDF restored from the folder can't be swept as unreferenced.
+            container.startFolderSync()
         }
     }
 }

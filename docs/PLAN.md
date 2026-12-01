@@ -964,12 +964,41 @@ Do this after M6 and before M7. Every task means: open the matching `design/scre
   - add the §6 visual checks to `docs/QA.md`
   - *Accept:* `.\gradlew.bat assembleDebug testDebugUnitTest lintDebug` is green, with no lint errors.
 
+### MF: Watched tickets folder (owner request, 2026-12-01; ahead of the open review P2 items)
+Tickets live in app-private storage, which Android wipes on uninstall. The owner picks one phone folder (SAF `OpenDocumentTree`, a subfolder such as `Download/IRCTC`; Android 11+ forbids the Download root). That folder becomes the durable home of every ticket PDF, plus a `tripchecker-backup.json` holding every ticket's fields, edits, links and cancelled flags. Fully offline: no new permission, no new library.
+- [x] **MF.0** Shared debug key: `app/debug.keystore` + `signingConfigs.debug`, so builds from either PC update in place. README note.
+- [x] **MF.1** Pure core in `sync/`, **test-first**:
+  - the `TicketFolder` interface
+  - `BackupCodec` with `@Serializable` DTOs (separate from the domain models), a version and `deletedShas`
+  - `FolderSyncPlanner`, which decides import, mirror and restore from the folder entries, the scan index, the DB tickets and the tombstones
+  - *Accept:* `BackupCodecTest` and `FolderSyncPlannerTest` pass.
+- [x] **MF.2** Android side in `data/folder/` (`SafTicketFolder`, `PrefsFolderSyncStore`), plus the pure `sync/FolderSync` orchestrator (JVM-tested with fakes):
+  - `SafTicketFolder` (DocumentsContract, top-level PDFs only)
+  - `FolderSettings` (SharedPreferences: tree URI, scan index, tombstones)
+  - `FolderSync`: on `scan()`, restore, then import through `ImportManager` without opening the Import screen, then mirror
+  - a debounced backup writer on `observeTickets()`
+  - tombstones on delete, so a deleted ticket isn't re-imported from the folder
+- [x] **MF.3** UI:
+  - the Home ⋮ menu with "Tickets folder"
+  - `TicketsFolderScreen` (choose folder, scan now, last result, stop watching)
+  - Home pull-to-refresh to scan
+  - an empty-state "Restore from folder" button
+  - a snackbar with the count of new tickets
+  - a "folder access lost" row
+  - a scan on app start
+- [x] **MF.4** `docs/QA.md` reinstall-restore check; gate green.
+
 ### M7: Stretch (only after M0–M6 and MD are all ticked)
 - [ ] **M7.1** Search bar on Home that filters by PNR, station code or name, and train number or name.
 - [ ] **M7.2** A "Train tomorrow" local reminder notification the evening before departure (WorkManager or AlarmManager; asks for `POST_NOTIFICATIONS`). It shows train, time and coach/berth.
 - [ ] **M7.3** A home-screen widget (Glance) for the next journey (route, time, coach/berth); tapping it opens the trip.
 - [ ] **M7.4** Export/backup: a zip containing every PDF plus `tickets.json`, saved via `CreateDocument`, and an import of that zip.
 - [ ] **M7.5** A "Re-parse all" action in a debug or settings menu that re-runs the parser on the stored `rawText` after parser improvements.
+- [ ] **M7.6** Settings screen (owner request, 2026-12-01). A general Settings screen, reached from the Home ⋮ menu, that absorbs the MF "Tickets folder" screen.
+  - The owner can **change which subfolder is watched**: re-pick via `OpenDocumentTree`, release the old persisted URI permission, and reset the scan index. Never delete files in the old folder.
+  - If applying the new folder needs an app restart, show a dialog right after the folder is picked: "The new folder takes effect after you restart the app", with **Restart now** (relaunch the launcher intent + `finishAffinity()`) and **Later**.
+  - Prefer switching live (cancel the running scan, rebind `FolderSync`), so the dialog appears only when that isn't possible, e.g. while an import batch is running.
+  - *Accept:* two folders' scan indexes never mix; the dialog shows only when a restart is actually required.
 
 ---
 
@@ -1128,6 +1157,14 @@ Put real PDFs in `samples/` (gitignored) and push them with `adb push samples/ /
 - 2026-10-13 · tooling · Gradle on this machine needs a short TEMP (e.g. `E:\androidApps\.gtmp`): the 8.3 temp path from the user name with a space breaks Java's Unix-domain-socket pipe ("Unable to establish loopback connection") · environment workaround, no project change.
 - 2026-12-01 · tooling · AGP 9.4.1 → 9.5.3 and KSP 2.3.4 → 2.3.6 · the owner upgraded them; `assembleDebug testDebugUnitTest lintDebug` is green with the new versions.
 - 2026-12-01 · owner UX feedback · The Home hero keeps a departed, non-cancelled leg as the "Ongoing journey" (overline "ON BOARD · DEPARTED hh:mm", "arrives in …") until its scheduled arrival + 1 h grace, or departure + 12 h when the arrival is unknown; then it hands over to the next departure. If two legs overlap, the most recently departed one wins · the owner shows the ticket to the TTE while on board; before this the hero jumped to the return leg one minute after departure. The grace covers late-running trains.
+- 2026-12-01 · MF · Owner request taken ahead of the open CODE_REVIEW P2 items · tickets vanished on every reinstall; the owner builds from two PCs, whose different debug keys forced an uninstall.
+- 2026-12-01 · MF.0 · Committed this PC's standard debug keystore as `app/debug.keystore` and pointed `signingConfigs.debug` at it · same signature from every PC, so installs update in place. Debug credentials are public and not a secret; release signing is untouched.
+- 2026-12-01 · MF · Watched folder via SAF `OpenDocumentTree` on a subfolder the owner picks; no `MANAGE_EXTERNAL_STORAGE` · owner choice. Android 11+ forbids picking the Download root, so the owner saves tickets into e.g. `Download/IRCTC`. `DocumentsContract` is used directly, so no `androidx.documentfile` library was added.
+- 2026-12-01 · MF · Sync state (tree URI, scan index docId→size/mtime/SHA, tombstones) lives in SharedPreferences, not Room · no schema change or migration; it is per-device state, and the backup rules don't include it.
+- 2026-12-01 · MF · The backup holds every ticket field plus rawText, and the ids and SHAs of deleted tickets (tombstones). Deletions are detected by diffing ids and SHAs across DB emissions, so `TicketRepository` is unchanged; a PDF replaced by a newer import is tombstoned too · stops the folder copy from resurrecting a deleted ticket, or overwriting a newer status with an older PDF.
+- 2026-12-01 · MF · The backup is written only after a scan in this process has read it, and never when the existing file can't be decoded (corrupt, or from a newer version) · avoids wiping a good backup with an empty DB right after a reinstall.
+- 2026-12-01 · MF · Scans run at process start (after orphan cleanup), on activity start (throttled to once a minute), on pull-to-refresh and from "Check now". They enqueue through `ImportManager` without opening the Import screen. No WorkManager · owner choice ("on app open + pull-to-refresh"); no new library.
+- 2026-12-01 · MF · Built as a single-purpose "Tickets folder" screen so M7.6 can fold it into a general Settings screen later · owner request.
 
 ## 8. Blockers
 <!-- Append: YYYY-MM-DD · task · what is blocked · what you tried · what's needed -->
@@ -1147,3 +1184,4 @@ Put real PDFs in `samples/` (gitignored) and push them with `adb push samples/ /
 - 2026-10-13 18:00 · MD.1–MD.9 · M3 redesign from design/ mockups: brand theme, type/shape tokens, shared components, Home/Import/Trip detail/Link sheet/Edit screens; gate green (`assembleDebug testDebugUnitTest lintDebug`, 206 tests) · StatusToneTest, DisplayTextTest, CityNamesTest, FormattersTest+, HomeUiMapperTest+, ImportRowTextTest, TripDetailUiMapperTest, LinkReturnCandidatesTest+, StatusReadbackTest, EditTicketUiStateTest
 - 2026-10-13 18:30 · MD.10 · Unused strings removed, QA.md visual checks, emulator pass (light/dark/1.3× font; Home, FAB menu, empty state, Import, Trip detail, Link sheet, Edit) with 3 UI fixes; gate green, 206 tests · —
 - 2026-12-01 · owner UX · Home hero shows an "Ongoing journey" for a departed leg until it arrives (+1 h grace) instead of jumping to the return leg; gate green (`assembleDebug testDebugUnitTest lintDebug`, BUILD SUCCESSFUL, 212 tests) · HomeUiMapperTest+4, FormattersTest+2
+- 2026-12-01 · MF.0–MF.4 · Shared debug keystore; watched tickets folder (SAF): restore from tripchecker-backup.json, auto-import new PDFs, mirror PDFs imported elsewhere, tombstones for deleted tickets, Tickets folder screen, Home ⋮ menu, pull-to-refresh, empty-state restore, folder-lost row; future M7.6 Settings task added; gate green (`assembleDebug testDebugUnitTest lintDebug`, BUILD SUCCESSFUL, 237 tests); APK signer SHA-256 matches app/debug.keystore · BackupCodecTest, FolderSyncPlannerTest, FolderSyncTest

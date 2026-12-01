@@ -8,6 +8,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.example.tripchecker.di.AppContainer
+import com.example.tripchecker.ui.folder.TicketsFolderScreen
+import com.example.tripchecker.ui.folder.TicketsFolderViewModel
 import com.example.tripchecker.ui.home.HomeScreen
 import com.example.tripchecker.ui.home.HomeViewModel
 import com.example.tripchecker.ui.importflow.ImportScreen
@@ -47,7 +49,12 @@ fun AppNavHost(
                 },
                 onAddManual = { navController.navigate(EditTicket(null)) },
                 onLinkReturn = { navController.navigate(TripDetail(it, openLinkSheet = true)) },
+                onOpenFolder = { navController.navigate(TicketsFolder) { launchSingleTop = true } },
             )
+        }
+        composable<TicketsFolder> {
+            val vm: TicketsFolderViewModel = viewModel(factory = container.viewModelFactory)
+            TicketsFolderScreen(viewModel = vm, onBack = { navController.popBackStack() })
         }
         composable<Import> {
             val vm: ImportViewModel = viewModel(factory = container.viewModelFactory)

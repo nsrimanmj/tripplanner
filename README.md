@@ -27,6 +27,14 @@ $env:JAVA_HOME = "$env:USERPROFILE\.jdks\jbr-21.0.6"   # adjust to your JDK
 
 If the Gradle wrapper cannot download (corporate network), use Android Studio **Terminal** (same JDK/SDK as the IDE) or run `scripts\verify.ps1`.
 
+### Installing updates without losing tickets
+
+Android deletes the app's data (database + stored PDFs) on **uninstall**, but keeps it on an **update install**.
+
+- Debug builds are signed with the committed `app/debug.keystore` (standard debug credentials, not a secret), so builds from **any PC** have the same signature and update in place.
+- Install with Android Studio **Run** or `.\gradlew.bat installDebug`. **Don't uninstall** first.
+- If the phone has a build signed by another key (from before this change), Android refuses the update once. Uninstall that one time, then restore your tickets from the watched tickets folder (Home ⋮ → Tickets folder).
+
 Manual QA: [`docs/QA.md`](docs/QA.md).
 
 ## Architecture (short)
